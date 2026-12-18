@@ -15,6 +15,8 @@ permissions:
 
 jobs:
   release:
+    # ShiroOS signs locally and publishes only verified release assets.
+    if: github.repository != 'KhrisnaIndrawan/ShiroOS'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

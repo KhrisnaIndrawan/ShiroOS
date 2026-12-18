@@ -51,7 +51,7 @@ final class Welcome extends View {
     /** Solo pruebas: la animación queda quieta en ese instante (ms). */
     long freezeAt = -1;
 
-    private final String word = "StradaOS", greet;
+    private final String word = "ShiroOS", greet;
     private Bitmap src, logo;
     private long t0 = -1, outA = HOLD;
     private boolean impacted, ended;

@@ -78,6 +78,7 @@ public class Main extends Activity {
     static int MAP_STYLE;   // 2.50 (#100): estilo del mapa que se ve ahora (MapStyle), el de día o el de noche
     static int RED_DARK = 0xFF2A1416;
 
+    static final String PKG_SHIRO = "com.carlink.shiro";
     static final String PKG_HUR = "com.andrerinas.headunitrevived";
     static final String PKG_WEB = "org.bromite.bromite";
     static final String ASSET_HUR = "apps/headunit-revived.apk";
@@ -1414,9 +1415,10 @@ public class Main extends Activity {
                     Guard.log("PRUEBA odo-sim: ok=" + (Math.abs(got - expect) < 0.05f && expect > 7) + " sumo=" + got + " esperado=" + expect);
                 }
                 else if ("verificar-apk".equals(v)) {
-                    boolean own = verifyApk(new File(getPackageCodePath()));
+                    boolean own = false;
+                    try { own = sameSigner(new File(getPackageCodePath())); } catch (PackageManager.NameNotFoundException ignored) { }
                     boolean other = false;
-                    try { other = verifyApk(new File(getPackageManager().getApplicationInfo("com.android.settings", 0).sourceDir)); } catch (Throwable ignored) { }
+                    try { other = sameSigner(new File(getPackageManager().getApplicationInfo("com.android.settings", 0).sourceDir)); } catch (Throwable ignored) { }
                     Guard.log("PRUEBA verificar-apk: propio=" + own + " otro=" + other);
                 }
                 else if ("aviso-inicio".equals(v)) askDefaultHome(null);
@@ -1557,7 +1559,7 @@ public class Main extends Activity {
     /** Al conectar algo por USB: si aún no se eligió cómo conectar el celular y hay varias opciones, se pregunta. */
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
         public void onReceive(Context c, Intent i) {
-            if (prefs.getString("conn_app", null) == null && prefs.getString("aa", null) == null && connCandidates().size() > 1 && hasWindowFocus())
+            if (prefs.getString("conn_app", null) == null && prefs.getString("aa", null) == null && !shiroAvailable() && connCandidates().size() > 1 && hasWindowFocus())
                 chooseConnection(null);
             else guardUsb();
         }
@@ -14255,7 +14257,7 @@ public class Main extends Activity {
 
     private void wizardWelcome() {
         new TB(this, dlg())
-            .setTitle("Bienvenido a StradaOS")
+            .setTitle(I18n.t("Bienvenido a StradaOS").replace("StradaOS", "ShiroOS"))
             .setMessage("Vamos a dejar el launcher a tu gusto: tu nombre, tu vehículo, el color y la foto. Toma menos de un minuto y lo puedes cambiar después en el engranaje ⚙.")
             .setPositiveButton("Empezar", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
@@ -14676,8 +14678,13 @@ public class Main extends Activity {
 
     // ── CarPlay (requiere adaptador USB con su app) ──
 
+    private boolean shiroAvailable() {
+        return getPackageManager().getLaunchIntentForPackage(PKG_SHIRO) != null;
+    }
+
     /** App de proyección integrada en la pantalla (ZLink, CarLink, TLink, AutoKit…): suele manejar Android Auto y CarPlay. */
     private String nativeProjectionApp() {
+        if (shiroAvailable()) return PKG_SHIRO;
         for (String p : CARPLAY_PKGS) if (installed(p)) return p;
         ResolveInfo r = find("carplay|zlink|carlink|autokit|tlink|speedplay", "carplay|zlink|carlink|autokit|tlink");
         // EasyConnection/Carbit es solo espejo de pantalla: no es Android Auto ni CarPlay
@@ -15414,7 +15421,7 @@ public class Main extends Activity {
         ImageView logo = new ImageView(this);
         logo.setImageBitmap(asset("logo.png"));
         brand.addView(logo, new LinearLayout.LayoutParams((int) (30 * s), (int) (30 * s)));
-        TextView bt = tv("StradaOS", 18, TEXT, true);
+        TextView bt = tv("ShiroOS", 18, TEXT, true);
         bt.setPadding((int) (10 * s), 0, 0, 0);
         brand.addView(bt);
         side.addView(brand);
@@ -16498,9 +16505,9 @@ public class Main extends Activity {
     private void catConnection(LinearLayout body) {
         LinearLayout c = section(body, "Celular");
         String chosen = prefs.getString("conn_app", null);
-        row(c, "Cómo conectar el celular", "La app que se abre al conectar por USB", chosen != null ? labelOf(chosen) : "Preguntar",
+        row(c, "Cómo conectar el celular", "La app que se abre al conectar por USB", chosen != null ? labelOf(chosen) : shiroAvailable() ? labelOf(PKG_SHIRO) : "Preguntar",
             new Runnable() { public void run() { chooseConnection(null); } });
-        row(c, "App de Android Auto", "Botón naranja de la tarjeta central", appLabel("aa", "Automática"),
+        row(c, "App de Android Auto", "Botón naranja de la tarjeta central", shortcutLabel("aa"),
             new Runnable() { public void run() { pickFor("aa", "Android Auto"); } });
         row(c, "App de CarPlay", "Requiere pantalla con CarPlay o un adaptador", appLabel("carplay", carPlayApp() != null ? labelOf(carPlayApp()) : "Ninguna"),
             new Runnable() { public void run() { pickFor("carplay", "CarPlay"); } });
@@ -17965,17 +17972,14 @@ public class Main extends Activity {
     }
 
     private void catAbout(LinearLayout body) {
-        LinearLayout c = section(body, "StradaOS");
-        LinearLayout r = rowBase(c, "StradaOS · Auto Head Unit UI", "Gratis y de código abierto. Una nueva vida para las pantallas Android del carro.");
+        LinearLayout c = section(body, "ShiroOS");
+        LinearLayout r = rowBase(c, "ShiroOS · Based on StradaOS", "Gratis y de código abierto. Una nueva vida para las pantallas Android del carro.");
         ImageView logo = new ImageView(this);
         logo.setImageBitmap(asset("logo.png"));
         r.addView(logo, 0, new LinearLayout.LayoutParams((int) (56 * s), (int) (56 * s)));
         ((LinearLayout.LayoutParams) r.getChildAt(1).getLayoutParams()).leftMargin = (int) (14 * s);
-        // 2.41: descarga oficial (por la página falsa stradaos.com)
-        if (Canal.PLAY) row(c, "Descarga oficial", "StradaOS es gratis. Descárgalo solo desde Google Play, GitHub o nuestra página", null,
-            new Runnable() { public void run() { linkDialog("Descarga oficial", "Las únicas fuentes oficiales de StradaOS son Google Play, GitHub (github.com/lordnordic-debug/StradaOS) y nuestra página. Esta es StradaOS en Google Play:", Updates.PLAY_URL); } });
-        else row(c, "Descarga oficial", "StradaOS es gratis. Descárgalo solo desde GitHub o desde nuestra página", null,
-            new Runnable() { public void run() { linkDialog("Descarga oficial", "StradaOS es gratis y no se vende. Las únicas fuentes oficiales son GitHub (github.com/lordnordic-debug/StradaOS) y nuestra página:", Updates.SITE_URL); } });
+        row(c, "Descarga oficial", "KhrisnaIndrawan/ShiroOS", null,
+            new Runnable() { public void run() { linkDialog("ShiroOS", "GitHub Releases", Updates.RELEASES_URL); } });
         row(c, "Versión", null, Updates.currentVersion(this), null);
         row(c, "Android de la pantalla", "Real: " + androidName(SDK) + " · ver qué funciona aquí", android.os.Build.VERSION.RELEASE + " (API " + SDK + ")", new Runnable() { public void run() { showCompat(); } });
         row(c, "Registro de fallos", "Cierres inesperados o bloqueos de StradaOS en esta pantalla", Guard.read(this) == null ? "Sin fallos" : "Ver",
@@ -17985,28 +17989,30 @@ public class Main extends Activity {
         if (Canal.PLAY) {   // las actualizaciones las entrega Google Play
             row(u, "Instalado desde Google Play", "Las actualizaciones llegan por esa app", null, null);
             row(u, "Canal de actualizaciones", null, "Google Play", null);
+        } else if (!Updates.enabled(this)) {
+            row(u, "GitHub Releases", "ShiroOS · release APK", null, null);
         } else {
-        final boolean fd = Updates.fromFdroid(this);
-        if (fd) row(u, "Instalado desde " + Updates.storeName(this), "Las actualizaciones llegan por esa app", null, null);
-        toggle(u, fd ? "Avisar también de versiones en GitHub" : "Comprobar actualizaciones automáticamente",
-            fd ? "Opcional: las descargas de GitHub no pasan por la revisión de la tienda" : "Al abrir StradaOS con internet, una vez al día",
-            prefs.getBoolean("auto_update", !fd), new IntCb() { public void on(final int i) {
-                if (i == 1 && fd) {
-                    new TB(Main.this, dlg()).setTitle("Actualizaciones desde GitHub")
-                        .setMessage("Instalaste StradaOS desde " + Updates.storeName(Main.this) + ". Si activas esto, StradaOS revisará una vez al día las versiones publicadas en github.com/" + Updates.OWNER + "/" + Updates.REPO + " y te ofrecerá descargarlas desde ahí.\n\nEsas descargas no pasan por la revisión de la tienda. Puede que GitHub tenga una versión un poco antes que la tienda.")
-                        .setPositiveButton("Activar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
-                            prefs.edit().putBoolean("auto_update", true).apply(); showSettings(settingsCat); } })
-                        .setNegativeButton("Cancelar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { showSettings(settingsCat); } })
-                        .show();
-                    return;
-                }
-                prefs.edit().putBoolean("auto_update", i == 1).apply(); showSettings(settingsCat);
-            }});
-        row(u, "Canal de actualizaciones", null, fd ? Updates.storeName(this) : "GitHub Releases", null);
-        long last = prefs.getLong("upd_last", 0);
-        row(u, "Buscar actualizaciones", last == 0 ? "Aún no se ha comprobado"
-                : "Última comprobación: " + new SimpleDateFormat("yyyy-MM-dd HH:mm", ES).format(new Date(last)), null,
-            new Runnable() { public void run() { checkUpdates(true); } });
+            final boolean fd = Updates.fromFdroid(this);
+            if (fd) row(u, "Instalado desde " + Updates.storeName(this), "Las actualizaciones llegan por esa app", null, null);
+            toggle(u, fd ? "Avisar también de versiones en GitHub" : "Comprobar actualizaciones automáticamente",
+                fd ? "Opcional: las descargas de GitHub no pasan por la revisión de la tienda" : "ShiroOS · GitHub Releases · 6 h",
+                prefs.getBoolean("auto_update", !fd), new IntCb() { public void on(final int i) {
+                    if (i == 1 && fd) {
+                        new TB(Main.this, dlg()).setTitle("Actualizaciones desde GitHub")
+                            .setMessage("Instalaste ShiroOS desde " + Updates.storeName(Main.this) + ". Si activas esto, ShiroOS revisará cada seis horas las versiones publicadas en github.com/" + Updates.OWNER + "/" + Updates.REPO + " y te ofrecerá descargarlas desde ahí.\n\nEsas descargas no pasan por la revisión de la tienda. Puede que GitHub tenga una versión un poco antes que la tienda.")
+                            .setPositiveButton("Activar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                                prefs.edit().putBoolean("auto_update", true).apply(); showSettings(settingsCat); } })
+                            .setNegativeButton("Cancelar", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { showSettings(settingsCat); } })
+                            .show();
+                        return;
+                    }
+                    prefs.edit().putBoolean("auto_update", i == 1).apply(); showSettings(settingsCat);
+                }});
+            row(u, "Canal de actualizaciones", null, fd ? Updates.storeName(this) : "GitHub Releases", null);
+            long last = prefs.getLong("upd_last", 0);
+            row(u, "Buscar actualizaciones", last == 0 ? "Aún no se ha comprobado"
+                    : "Última comprobación: " + new SimpleDateFormat("yyyy-MM-dd HH:mm", ES).format(new Date(last)), null,
+                new Runnable() { public void run() { checkUpdates(true); } });
         }
 
         LinearLayout k = section(body, "Comunidad");
@@ -18044,7 +18050,12 @@ public class Main extends Activity {
         boolean auto = prefs.getBoolean("auto_update", !Updates.fromFdroid(this));
         if (getPackageName().endsWith(".debug")) auto = false;   // la versión de prueba no ofrece actualizar a la normal
         if (Canal.PLAY) auto = false;                            // en Play actualiza la tienda
-        if (auto && now - prefs.getLong("upd_last", 0) > 20L * 3600 * 1000) { checkUpdates(false); return; }
+        long elapsed = now - Math.max(prefs.getLong("upd_last", 0), prefs.getLong("upd_attempt", 0));
+        if (auto && (elapsed < 0 || elapsed >= 6L * 3600 * 1000) && Updates.enabled(this)) {
+            prefs.edit().putLong("upd_attempt", now).apply();
+            checkUpdates(false);
+            return;
+        }
         // recuadro tipo SimpMusic: tras 5 días de uso y 15 aperturas, y luego cada 45 días si eligió «Más tarde»
         int opens = prefs.getInt("opens", 0) + 1;
         long first = prefs.getLong("first_use", 0);
@@ -18059,13 +18070,14 @@ public class Main extends Activity {
     }
 
     private void checkUpdates(final boolean manual) {
-        if (updBusy) return;
+        if (updBusy || !Updates.enabled(this)) return;
         updBusy = true;
         if (manual) toast("Buscando actualizaciones…");
         Updates.check(this, new Updates.Listener() {
             public void onResult(final Updates.Release r, final String err) {
                 h.post(new Runnable() { public void run() {
                     updBusy = false;
+                    if (isFinishing() || !resumed || (!manual && !hasWindowFocus())) return;
                     if (settingsView != null && settingsCat == C_ABOUT) showSettings(C_ABOUT);
                     if (r != null) {
                         if (manual || !r.version.equals(prefs.getString("upd_skip", ""))) updateDialog(r);
@@ -18106,7 +18118,7 @@ public class Main extends Activity {
         // con el aviso contra estafas las notas quedan un poco más bajas, para que la ventana quepa en 600 px
         box.addView(sc, new LinearLayout.LayoutParams(-1, (int) ((Updates.scamNotice(r.notes) ? 150 : 200) * s)));
         AlertDialog.Builder b = new TB(this, dlg())
-            .setTitle("Nueva versión de StradaOS")
+            .setTitle(I18n.t("Nueva versión de StradaOS").replace("StradaOS", "ShiroOS"))
             .setView(box);
         if (Updates.fromFdroid(this) && !prefs.getBoolean("auto_update", false)) {
             // instalada desde una tienda: se actualiza por ahí; GitHub queda como opción explícita
@@ -18114,14 +18126,14 @@ public class Main extends Activity {
                 + "\nActualiza desde " + Updates.storeName(this) + " cuando llegue. Descargar de GitHub omite la revisión de la tienda."));
             b.setPositiveButton("Entendido", null)
              .setNeutralButton("Ver en GitHub", new DialogInterface.OnClickListener() {
-                 public void onClick(DialogInterface d, int w) { linkDialog("StradaOS " + r.version, "Descarga desde GitHub:", r.pageUrl); } })
+                 public void onClick(DialogInterface d, int w) { linkDialog("ShiroOS " + r.version, "Descarga desde GitHub:", r.pageUrl); } })
              .show();
             return;
         }
         b
             .setPositiveButton(r.apkUrl != null ? "Descargar e instalar" : "Ver en GitHub", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) {
-                    if (r.apkUrl != null) downloadUpdate(r); else linkDialog("StradaOS " + r.version, "Descarga la nueva versión desde:", r.pageUrl);
+                    if (r.apkUrl != null) downloadUpdate(r); else linkDialog("ShiroOS " + r.version, "Descarga la nueva versión desde:", r.pageUrl);
                 }
             })
             .setNeutralButton("Omitir esta versión", new DialogInterface.OnClickListener() {
@@ -18167,32 +18179,37 @@ public class Main extends Activity {
 
     /** Descarga el APK y abre el instalador; si esta pantalla no puede conectarse, muestra el código QR. */
     private void downloadUpdate(final Updates.Release r) {
-        if (Canal.PLAY || !unknownSourcesOk()) return;   // en Play actualiza la tienda
-        final ProgressDialogLite pd = new ProgressDialogLite("Descargando StradaOS " + r.version + "…");
+        if (updBusy || !Updates.enabled(this) || !unknownSourcesOk()) return;
+        updBusy = true;
+        final ProgressDialogLite pd = new ProgressDialogLite(I18n.t("Descargando StradaOS " + r.version + "…").replace("StradaOS", "ShiroOS"));
         new Thread(new Runnable() { public void run() {
             File out = null;
             try {
-                if (r.apkUrl == null || !r.apkUrl.startsWith(Updates.APK_PREFIX)) throw new Exception("origen no permitido");
-                byte[] data = Net.get(r.apkUrl, 60000);
-                File dir = getExternalFilesDir(null);
-                if (dir == null) dir = getFilesDir();
-                dir.mkdirs();
-                out = new File(dir, "StradaOS-" + r.version + ".apk");
-                java.io.FileOutputStream os = new java.io.FileOutputStream(out);
-                os.write(data);
-                os.close();
-                out.setReadable(true, false);
-                if (!verifyApk(out)) {
-                    Guard.log("Actualización rechazada: el APK descargado no es StradaOS firmado con la misma llave.");
-                    out.delete();
-                    out = null;
+                String url = Updates.release(r.version, "").apkUrl;
+                if (!url.equals(r.apkUrl)) throw new SecurityException("Unexpected release URL");
+                String checksum = new String(Net.get(url + ".sha256", 15000), "UTF-8");
+                byte[] data = Net.get(url, 60000);
+                if (!Updates.matches(r, data, checksum)) throw new SecurityException("SHA-256 mismatch");
+                File dir = SDK < 24 ? getExternalCacheDir() : getCacheDir();
+                if (dir == null) throw new java.io.IOException("Cache unavailable");
+                out = File.createTempFile("ShiroOS-", ".apk", dir);
+                try (java.io.FileOutputStream os = new java.io.FileOutputStream(out)) {
+                    os.write(data);
                 }
-            } catch (Throwable e) { out = null; }
+                if (!verifyApk(out, r.version)) throw new SecurityException("Rejected APK identity or version");
+                if (SDK < 24) out.setReadable(true, false);
+            } catch (Exception e) {
+                Guard.log("ShiroOS update: " + e.getClass().getSimpleName());
+                if (out != null) out.delete();
+                out = null;
+            }
             final File f = out;
             runOnUiThread(new Runnable() { public void run() {
+                updBusy = false;
                 pd.dismiss();
-                if (f != null) installFile(f, "StradaOS " + r.version);
-                else linkDialog("Descárgala desde tu celular", "Esta pantalla no pudo descargar el archivo. Escanea el código, descarga el APK y pásalo por USB.", r.pageUrl);
+                if (isFinishing() || !resumed) return;
+                if (f != null) installFile(f, "ShiroOS " + r.version);
+                else linkDialog("ShiroOS", "Download or verification failed. Check GitHub Releases.", r.pageUrl);
             }});
         }}).start();
     }
@@ -18328,6 +18345,7 @@ public class Main extends Activity {
             String chosen = prefs.getString("conn_app", null);
             if (aaSaved != null) aaBtnTv.setText(labelOf(aaSaved));
             else if (chosen != null && installed(chosen)) aaBtnTv.setText(labelOf(chosen));
+            else if (PKG_SHIRO.equals(nat)) aaBtnTv.setText(labelOf(nat));
             else if (connCandidates().size() > 1) aaBtnTv.setText(I18n.t("Toca para elegir"));
             else if (nat != null) aaBtnTv.setText(labelOf(nat));
             else if (installed(PKG_HUR)) aaBtnTv.setText("Open Headunit · USB");
@@ -18719,8 +18737,10 @@ public class Main extends Activity {
         if (launchSaved("aa")) return;
         String chosen = prefs.getString("conn_app", null);
         if (chosen != null && launchPkg(chosen)) return;
+        // También cuando hay otros receptores instalados. No se escribe sobre la selección manual.
+        if (!PKG_SHIRO.equals(chosen) && launchPkg(PKG_SHIRO)) return;
         List<String> c = connCandidates();
-        if (chosen == null && c.size() > 1) {
+        if (c.size() > 1) {
             chooseConnection(new Runnable() { public void run() { openAndroidAuto(); } });
             return;
         }
@@ -18763,6 +18783,7 @@ public class Main extends Activity {
     /** Apps de esta pantalla que pueden conectar el celular, en orden sugerido. */
     private List<String> connCandidates() {
         List<String> out = new ArrayList<String>();
+        if (shiroAvailable()) out.add(PKG_SHIRO);
         if (installed(PKG_HUR)) out.add(PKG_HUR);
         String nat = nativeProjectionApp();
         if (nat != null && !out.contains(nat)) out.add(nat);
@@ -18838,7 +18859,7 @@ public class Main extends Activity {
         if (SDK >= 26) {
             try {
                 if (Modern.canInstall(this)) return true;
-                toast("Permite «Instalar apps desconocidas» para StradaOS y vuelve a tocar.");
+                toast(I18n.t("Permite «Instalar apps desconocidas» para StradaOS y vuelve a tocar.").replace("StradaOS", "ShiroOS"));
                 return false;
             } catch (Throwable e) { return true; }
         }
@@ -18890,25 +18911,24 @@ public class Main extends Activity {
         }).start();
     }
 
-    /**
-     * true si el APK es StradaOS (mismo paquete) y, cuando el equipo deja leer la firma, está firmado con la misma
-     * llave que la app instalada. Si la firma no se puede leer, Android igual exige la misma llave para actualizar
-     * un paquete ya instalado, así que basta con que el paquete coincida.
-     */
-    boolean verifyApk(File f) {
+    // The debug self-test checks identity only. An actual update must also advance both versions.
+    private boolean sameSigner(File file) throws PackageManager.NameNotFoundException {
+        PackageManager pm = getPackageManager();
+        android.content.pm.PackageInfo apk = pm.getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+        android.content.pm.PackageInfo installed = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
+        return apk != null && getPackageName().equals(apk.packageName) && apk.signatures != null
+                && apk.signatures.length > 0 && java.util.Arrays.equals(apk.signatures, installed.signatures);
+    }
+
+    private boolean verifyApk(File file, String expectedVersion) {
         try {
             PackageManager pm = getPackageManager();
-            android.content.pm.PackageInfo a = pm.getPackageArchiveInfo(f.getAbsolutePath(), PackageManager.GET_SIGNATURES);
-            if (a == null || !getPackageName().equals(a.packageName)) return false;
-            if (a.signatures == null || a.signatures.length == 0) return true;
-            android.content.pm.PackageInfo me = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
-            if (me.signatures == null || me.signatures.length == 0) return true;
-            java.util.HashSet<String> mine = new java.util.HashSet<String>();
-            for (android.content.pm.Signature sg : me.signatures) mine.add(sg.toCharsString());
-            java.util.HashSet<String> theirs = new java.util.HashSet<String>();
-            for (android.content.pm.Signature sg : a.signatures) theirs.add(sg.toCharsString());
-            return mine.equals(theirs);
-        } catch (Throwable e) {
+            android.content.pm.PackageInfo apk = pm.getPackageArchiveInfo(file.getAbsolutePath(), PackageManager.GET_SIGNATURES);
+            android.content.pm.PackageInfo installed = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
+            return Updates.signedRelease(installed) && Updates.signedRelease(apk)
+                    && expectedVersion.equals(apk.versionName) && apk.versionCode > installed.versionCode
+                    && Updates.compare(expectedVersion, installed.versionName) > 0;
+        } catch (Exception e) {
             return false;
         }
     }
@@ -19528,7 +19548,7 @@ public class Main extends Activity {
         i.addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> out = new ArrayList<ResolveInfo>();
         for (ResolveInfo r : getPackageManager().queryIntentActivities(i, 0))
-            if (!r.activityInfo.packageName.startsWith("com.stradaos.launcher")) out.add(r);
+            if (!getPackageName().equals(r.activityInfo.packageName) && !r.activityInfo.packageName.startsWith("com.stradaos.launcher")) out.add(r);
         Collections.sort(out, new Comparator<ResolveInfo>() {
             public int compare(ResolveInfo a, ResolveInfo b) { return a.activityInfo.packageName.compareTo(b.activityInfo.packageName); }
         });

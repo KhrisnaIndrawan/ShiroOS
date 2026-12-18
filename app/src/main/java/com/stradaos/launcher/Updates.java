@@ -6,17 +6,11 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/**
- * Busca versiones nuevas en GitHub Releases.
- * Orden: API de GitHub → update.json del repositorio (raw) → update.json por jsDelivr (también http,
- * para pantallas con Android 4.x que no logran el cifrado de GitHub; solo si ninguna fuente cifrada respondió).
- * Seguridad: de las fuentes solo se toma el número de versión. El APK se descarga siempre de los Releases del
- * repositorio y, antes de instalarlo, se comprueba que sea StradaOS firmado con la misma llave (Main.verifyApk).
- */
+/** Stable releases from the ShiroOS fork. Only versioned assets under this repo are used. */
 public class Updates {
 
-    public static final String OWNER = "lordnordic-debug";
-    public static final String REPO = "StradaOS";
+    public static final String OWNER = "KhrisnaIndrawan";
+    public static final String REPO = "ShiroOS";
     public static final String REPO_URL = "https://github.com/" + OWNER + "/" + REPO;
     public static final String RELEASES_URL = REPO_URL + "/releases/latest";
     /** Página oficial (GitHub Pages). Con el repositorio, las únicas fuentes oficiales de StradaOS. */
@@ -37,18 +31,41 @@ public class Updates {
         return notes == null || !notes.contains("[](#sin-aviso)");
     }
     public static final String ISSUES_URL = REPO_URL + "/issues";
-    public static final String DONATE_DEFAULT = REPO_URL + "#-apoya-el-proyecto";
+    public static final String DONATE_DEFAULT = "https://github.com/lordnordic-debug/StradaOS#-apoya-el-proyecto";
     /** Único lugar del que se descarga el APK (los Releases del repositorio). */
     static final String APK_PREFIX = REPO_URL + "/releases/download/v";
 
-    static final String[] JSON_URLS = {
-        "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/main/update.json",
-        "https://cdn.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@main/update.json",
-        "http://cdn.jsdelivr.net/gh/" + OWNER + "/" + REPO + "@main/update.json",
-    };
+    static final String PACKAGE = "com.shiroos.launcher";
+    static final String CERT_SHA256 = "949965289766306e9e747c79be05b2886d2512f44d605588ba30412a94e394e2";
+    static final String API = "https://api.github.com/repos/" + OWNER + "/" + REPO + "/releases/latest";
+
+    static String sha256(byte[] data) throws java.security.NoSuchAlgorithmException {
+        byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(data);
+        StringBuilder hex = new StringBuilder(64);
+        for (byte b : digest) hex.append(Integer.toHexString((b & 255) + 256).substring(1));
+        return hex.toString();
+    }
+
+    static boolean signedRelease(android.content.pm.PackageInfo info) throws java.security.NoSuchAlgorithmException {
+        return info != null && PACKAGE.equals(info.packageName)
+                && info.signatures != null && info.signatures.length == 1
+                && CERT_SHA256.equals(sha256(info.signatures[0].toByteArray()))
+                && info.applicationInfo != null
+                && (info.applicationInfo.flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) == 0;
+    }
+
+    static boolean enabled(Context c) {
+        if (Canal.PLAY || !PACKAGE.equals(c.getPackageName())) return false;
+        try {
+            return signedRelease(c.getPackageManager().getPackageInfo(PACKAGE, android.content.pm.PackageManager.GET_SIGNATURES));
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
     public static class Release {
         public String source;
+        String digest;
         public String version;   // "2.8.0"
         public String notes = "";
         public String pageUrl = RELEASES_URL;
@@ -109,67 +126,76 @@ public class Updates {
     public static void check(final Context ctx, final Listener l) {
         new Thread(new Runnable() {
             public void run() {
-                // Se consultan todas las fuentes y gana la versión más alta: una copia en caché (jsDelivr)
-                // puede estar atrasada horas, y en Android 4.x algunas fuentes fallan por el cifrado.
-                Release r = null;
-                StringBuilder rep = new StringBuilder();
-                String[] names = {"GitHub", "GitHub (raw)", "jsDelivr", "jsDelivr (http)"};
-                boolean secureOk = false;
-                for (int i = 0; i <= JSON_URLS.length; i++) {
-                    boolean plain = i > 0 && JSON_URLS[i - 1].startsWith("http:");
-                    // la fuente sin cifrar (para Android 4.x) solo se consulta si ninguna fuente segura respondió
-                    if (plain && secureOk) continue;
-                    Release c = null;
-                    try { c = i == 0 ? fromApi() : fromJson(ctx, JSON_URLS[i - 1]); }
-                    catch (Throwable e) { lastError = names[i] + ": " + e; rep.append(names[i]).append(": ").append(shortErr(e)).append('\n'); }
-                    if (c == null) continue;
-                    if (!plain) secureOk = true;
-                    rep.append(names[i]).append(": ").append(c.version).append('\n');
-                    if (r == null || compare(c.version, r.version) > 0) { r = c; r.source = names[i]; }
-                    if (i == 0) break; // la API de GitHub siempre está al día
+                Release r;
+                try {
+                    r = fromApi(new JSONObject(new String(Net.get(API, 10000), "UTF-8")));
+                    r.source = "GitHub";
+                } catch (Exception apiError) {
+                    // GitHub's public release assets also work when the REST API is rate-limited.
+                    try {
+                        JSONObject o = new JSONObject(new String(Net.get(RELEASES_URL + "/download/update.json", 10000), "UTF-8"));
+                        r = fromManifest(o);
+                        r.source = "GitHub Releases";
+                    } catch (Exception fallbackError) {
+                        lastError = shortErr(apiError) + " / " + shortErr(fallbackError);
+                        l.onResult(null, lastError);
+                        return;
+                    }
                 }
-                lastReport = rep.toString().trim();
+                lastReport = r.source + ": " + r.version;
                 SharedPreferences p = ctx.getSharedPreferences("launcher", 0);
-                if (r == null) { l.onResult(null, lastError); return; }
                 p.edit().putLong("upd_last", System.currentTimeMillis()).putString("upd_latest", r.version).apply();
                 l.onResult(compare(r.version, currentVersion(ctx)) > 0 ? r : null, null);
             }
         }).start();
     }
 
-    private static Release fromApi() throws Exception {
-        JSONObject o = new JSONObject(new String(Net.get("https://api.github.com/repos/" + OWNER + "/" + REPO + "/releases/latest", 10000), "UTF-8"));
+    static Release fromManifest(JSONObject o) throws Exception {
+        Release r = release(o.getString("version"), o.optString("notes", ""));
+        if (!r.apkUrl.equals(o.getString("apk")) || !r.pageUrl.equals(o.getString("url")))
+            throw new Exception("Unexpected ShiroOS release links");
+        return r;
+    }
+
+    static Release fromApi(JSONObject o) throws Exception {
+        String tag = o.getString("tag_name");
+        if (o.getBoolean("draft") || o.getBoolean("prerelease") || !tag.startsWith("v"))
+            throw new Exception("Not a stable release");
+        Release r = release(tag.substring(1), o.optString("body", ""));
+        JSONArray assets = o.getJSONArray("assets");
+        boolean apk = false, checksum = false;
+        for (int i = 0; i < assets.length(); i++) {
+            JSONObject asset = assets.getJSONObject(i);
+            if (!"uploaded".equals(asset.optString("state")) || asset.optLong("size") <= 0) continue;
+            String url = asset.optString("browser_download_url");
+            if (r.apkUrl.equals(url)) {
+                apk = true;
+                r.digest = asset.isNull("digest") ? null : asset.getString("digest");
+            }
+            if ((r.apkUrl + ".sha256").equals(url)) checksum = true;
+        }
+        if (!apk || !checksum) throw new Exception("Incomplete ShiroOS release");
+        return r;
+    }
+
+    static Release release(String version, String notes) throws Exception {
+        if (!version.matches("\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}")) throw new Exception("Invalid version");
         Release r = new Release();
-        r.version = safeVersion(o.getString("tag_name"));
-        r.notes = o.optString("body", "");
+        r.version = version;
+        r.notes = notes;
         links(r);
         return r;
     }
 
-    private static Release fromJson(Context c, String url) throws Exception {
-        JSONObject o = new JSONObject(new String(Net.get(url, 10000), "UTF-8"));
-        Release r = new Release();
-        r.version = safeVersion(o.getString("version"));
-        r.notes = o.optString("notes", "");
-        // los enlaces no se toman del archivo: se arman siempre hacia los Releases del repositorio
-        links(r);
-        // el enlace de donación solo se acepta por una fuente cifrada y hacia sitios conocidos
-        String d = o.optString("donate_url", "");
-        if (url.startsWith("https://") && trustedDonate(d)) c.getSharedPreferences("launcher", 0).edit().putString("donate_url", d).apply();
-        return r;
-    }
-
-    /** Solo números y puntos (p. ej. «2.11.1»); cualquier otra cosa se rechaza. */
-    static String safeVersion(String tag) throws Exception {
-        String v = clean(tag);
-        if (!v.matches("\\d{1,4}(\\.\\d{1,4}){0,3}")) throw new Exception("versión no válida");
-        return v;
-    }
-
-    /** Página y APK de la versión, siempre en github.com/lordnordic-debug/StradaOS. */
     static void links(Release r) {
         r.pageUrl = REPO_URL + "/releases/tag/v" + r.version;
-        r.apkUrl = APK_PREFIX + r.version + "/StradaOS-" + r.version + ".apk";
+        r.apkUrl = APK_PREFIX + r.version + "/ShiroOS-" + r.version + ".apk";
+    }
+
+    static boolean matches(Release r, byte[] data, String checksum) throws Exception {
+        String hash = sha256(data);
+        return (hash + "  ShiroOS-" + r.version + ".apk").equals(checksum.trim())
+                && (r.digest == null || r.digest.isEmpty() || ("sha256:" + hash).equals(r.digest));
     }
 
     static boolean trustedDonate(String u) {

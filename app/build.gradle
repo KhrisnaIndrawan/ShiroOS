@@ -32,14 +32,14 @@ android {
     compileSdk play ? 36 : 35
 
     defaultConfig {
-        applicationId 'com.stradaos.launcher'
+        applicationId 'com.shiroos.launcher'
         // Android 4.1+: el objetivo del proyecto es revivir pantallas de carro antiguas.
         minSdk play ? 23 : 16
         // 28 a propósito: mantiene el comportamiento probado en pantallas viejas y nuevas (Play exige 36).
         targetSdk play ? 36 : 28
-        versionCode 91
-        versionName '2.53.0'
-        manifestPlaceholders = [appLabel: 'StradaOS']
+        versionCode 92
+        versionName '2.53.1'
+        manifestPlaceholders = [appLabel: 'ShiroOS']
     }
 
     signingConfigs {
@@ -65,7 +65,7 @@ android {
         debug {
             applicationIdSuffix '.debug'
             versionNameSuffix '-prueba'
-            manifestPlaceholders = [appLabel: play ? 'StradaOS Play Prueba' : 'StradaOS Prueba']
+            manifestPlaceholders = [appLabel: play ? 'StradaOS Play Prueba' : 'ShiroOS Debug']
             if (ksPath) signingConfig signingConfigs.release
         }
     }
@@ -99,7 +99,7 @@ android {
 
     applicationVariants.configureEach { variant ->
         variant.outputs.configureEach {
-            outputFileName = play ? "StradaOS-Play-${variant.versionName}.apk" : "StradaOS-${variant.versionName}.apk"
+            outputFileName = play ? "StradaOS-Play-${variant.versionName}.apk" : "ShiroOS-${variant.versionName}.apk"
         }
     }
 }
@@ -138,6 +138,8 @@ def legacyJar = tasks.register('legacyRcJar', Jar) {
 tasks.named('preBuild') { dependsOn legacyJar }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20180813'
     // P4: cobro de Google para los temas de pago, SOLO en la versión de Play (la de GitHub sigue sin librerías).
     // Necesita -Pandroid.useAndroidX=true (lo pasan play.yml y regresion-play.yml).
     if (play) {

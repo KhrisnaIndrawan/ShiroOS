@@ -1,3 +1,14 @@
+# ShiroOS
+
+[Download ShiroOS from GitHub Releases](https://github.com/KhrisnaIndrawan/ShiroOS/releases/latest) · [Panduan instalasi dan pembaruan](docs/SHIRO.md)
+
+ShiroOS is an independent fork of [StradaOS](https://github.com/lordnordic-debug/StradaOS) for the Shiro head unit. Both projection buttons prefer [CarLink Shiro](https://github.com/KhrisnaIndrawan/CarLink-Shiro/releases/latest). You can keep OpenLauncher installed.
+
+Install **ShiroOS-X.Y.Z.apk** on the head unit. To update an existing installation, go to **Settings → About → Check for updates → Download and install**. Keep the old app installed to retain settings. ShiroOS uses its own package, signing certificate and release channel.
+
+<details>
+<summary>Original StradaOS documentation and credits (upstream downloads are for StradaOS)</summary>
+
 <div align="center">
 <img src="fastlane/metadata/android/es-ES/images/featureGraphic.png" alt="StradaOS">
 <h1>StradaOS</h1>
@@ -134,3 +145,5 @@ O **StradaOS** é um launcher grátis, sem anúncios e de código aberto para ce
 ### Türkçe
 
 **StradaOS**, Android araç ekranları için ücretsiz, reklamsız ve açık kaynaklı bir başlatıcıdır (Android 4.1+, yaklaşık 3,5 MB). Herhangi bir uygulama gibi kurulur, flash gerektirmez. Canlı ve **çevrimdışı harita** (ülkenizi uygulamadan indirin), isteğe bağlı adım adım navigasyon, temalar (Klasik, Aurora, Cobalto, Faro, Carbono, Premium Cards, Sport Cockpit, Mirage Glass ve Cristal), sesli uyarılar ve arıza kodlarıyla isteğe bağlı OBD-II tarayıcı paneli, Android Auto ve CarPlay düğmeleri, Bluetooth ve Android Auto için medya kartı, hız göstergesi, hava durumu, yağ değişimi hatırlatıcısı, özelleştirilebilir düzen (oynatıcı solda veya sağda, kompakt veya yan çubuk), açık/koyu temalar, dikey düzen, USB'ye ayar yedeği ve 13 dil. *Neden “OS”? **Open Source** (açık kaynak) demek: StradaOS bir işletim sistemi değil, başlatıcıdır; “Strada” İtalyanca “yol” demektir.* [Site](https://stradaos.org/?lang=tr) · [İndir](https://github.com/lordnordic-debug/StradaOS/releases/latest)
+
+</details>
