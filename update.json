@@ -1,6 +1,6 @@
 {
-  "version": "2.53.1",
-  "notes": "ShiroOS 2.53.1\n\n• Android Auto and CarPlay open CarLink Shiro by default. Long-press either button to change the app.\n• Check for signed ShiroOS updates from Settings → About.\n• Automatic checks run on returning Home, at most once every six hours. Downloads require your approval.\n\n[](#sin-aviso)",
-  "url": "https://github.com/KhrisnaIndrawan/ShiroOS/releases/tag/v2.53.1",
-  "apk": "https://github.com/KhrisnaIndrawan/ShiroOS/releases/download/v2.53.1/ShiroOS-2.53.1.apk"
+  "version": "2.53.2",
+  "notes": "ShiroOS 2.53.2\n\n• The music widget clears the previous song when CarPlay disconnects, even if Android keeps an empty media session active.\n• Switching players no longer carries the previous title or artist into the next song.\n• For Android Auto song details, use CarLink Shiro 1.0.27 or later and allow notification access in Settings → Music → Music from any app.\n\n[](#sin-aviso)",
+  "url": "https://github.com/KhrisnaIndrawan/ShiroOS/releases/tag/v2.53.2",
+  "apk": "https://github.com/KhrisnaIndrawan/ShiroOS/releases/download/v2.53.2/ShiroOS-2.53.2.apk"
 }

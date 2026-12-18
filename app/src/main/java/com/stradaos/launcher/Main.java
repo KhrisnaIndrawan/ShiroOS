@@ -13537,11 +13537,14 @@ public class Main extends Activity {
                 h.removeCallbacks(aaWait);
             }
         }
-        if (t.title != null) curTitle = t.title;
-        if (t.artist != null) curArtist = t.artist;
+        // MediaSession entrega la pista completa. Los avisos de Bluetooth pueden traer solo el tiempo.
+        boolean session = "ms".equals(t.origin);
+        if (session || t.title != null) curTitle = t.title;
+        if (session || t.artist != null) curArtist = t.artist;
         if (t.source != null) curSource = t.source;
-        if (t.durationMs > 0) durMs = t.durationMs;
+        if (session || t.durationMs > 0) durMs = t.durationMs;
         if (t.artSet) curArt = t.art;
+        if (session && t.positionMs < 0) posKnown = false;
         long pos = currentPos();
         if (t.positionMs >= 0) {
             // Con Android Auto, el tiempo bueno es el de la notificación de Open Headunit: si otra fuente (Bluetooth)
@@ -13550,7 +13553,7 @@ public class Main extends Activity {
             if (aa >= 0 && Math.abs(t.positionMs - aa) > 3000) { pos = aa; posKnown = true; posSrc = "Android Auto"; }
             else { pos = t.positionMs; posKnown = true; posSrc = String.valueOf(t.origin); }
         }
-        if (t.playing != null) {
+        if (session || t.playing != null) {
             playingState = t.playing;
         }
         posBaseMs = pos;

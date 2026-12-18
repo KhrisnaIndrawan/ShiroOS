@@ -150,33 +150,47 @@ public class MediaWatcher {
         public void onSessionDestroyed() { start(); }
     };
 
-    private void emit() {
-        final NowPlaying.Track t = new NowPlaying.Track();
+    private static String firstText(String value, String fallback) {
+        if (value != null && !value.trim().isEmpty()) return value;
+        return fallback == null || fallback.trim().isEmpty() ? null : fallback;
+    }
+
+    // Una sesión del sistema puede seguir activa sin canción después de desconectar CarPlay.
+    static NowPlaying.Track sessionTrack(String title, String displayTitle, String artist, String subtitle) {
+        NowPlaying.Track t = new NowPlaying.Track();
         t.origin = "ms";
-        if (current == null) {
-            t.clear = true;
-            t.artSet = true;
-        } else {
+        t.title = firstText(title, displayTitle);
+        t.artist = firstText(artist, subtitle);
+        t.clear = t.title == null && t.artist == null;
+        t.artSet = true;
+        return t;
+    }
+
+    private void emit() {
+        MediaController session = current;
+        MediaMetadata m = session == null ? null : session.getMetadata();
+        if (m == null) {
+            listener.onTrack(sessionTrack(null, null, null, null));
+            return;
+        }
+        NowPlaying.Track t = sessionTrack(
+                m.getString(MediaMetadata.METADATA_KEY_TITLE),
+                m.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE),
+                m.getString(MediaMetadata.METADATA_KEY_ARTIST),
+                m.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE));
+        if (!t.clear) {
             try {
                 t.source = String.valueOf(ctx.getPackageManager().getApplicationLabel(
-                        ctx.getPackageManager().getApplicationInfo(current.getPackageName(), 0)));
-            } catch (Throwable e) { t.source = current.getPackageName(); }
-            MediaMetadata m = current.getMetadata();
-            if (m != null) {
-                t.title = m.getString(MediaMetadata.METADATA_KEY_TITLE);
-                if (t.title == null) t.title = m.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
-                t.artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST);
-                if (t.artist == null) t.artist = m.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
-                t.album = m.getString(MediaMetadata.METADATA_KEY_ALBUM);
-                long d = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
-                if (d > 0) t.durationMs = d;
-                Bitmap art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
-                if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
-                if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
-                t.art = art;
-                t.artSet = true;
-            }
-            PlaybackState st = current.getPlaybackState();
+                        ctx.getPackageManager().getApplicationInfo(session.getPackageName(), 0)));
+            } catch (Throwable e) { t.source = session.getPackageName(); }
+            t.album = m.getString(MediaMetadata.METADATA_KEY_ALBUM);
+            long d = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+            if (d > 0) t.durationMs = d;
+            Bitmap art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+            if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
+            if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+            t.art = art;
+            PlaybackState st = session.getPlaybackState();
             if (st != null) {
                 t.playing = st.getState() == PlaybackState.STATE_PLAYING || st.getState() == PlaybackState.STATE_BUFFERING;
                 long pos = st.getPosition();

@@ -13,10 +13,17 @@ OpenLauncher (`local.shiro.openlauncher`) tetap bisa dipakai dan menyimpan penga
 5. Periksa radio, kamera mundur, tombol setir dan Settings. Bila perlu, pilih ulang Radio (`com.hcn.autoradio`), pengaturan unit (`com.hcn.autosetting`), Maps dan YouTube Music.
 6. Di Setelan Android → Aplikasi default → Aplikasi Home, pilih ShiroOS. Uji Home dari CarLink, buka lagi sesi yang berjalan, cek audio dan coba siklus ACC mati/nyala. Untuk kembali, pilih OpenLauncher di menu Home yang sama. Pertahankan kedua launcher selama uji.
 
+## Widget musik
+
+Di ShiroOS, buka **Settings → Music → Music from any app**, pilih **ShiroOS** lalu aktifkan **Allow notification access**. Izin ini juga memberi ShiroOS akses ke notifikasi aplikasi lain. Koneksi CarLink tetap bisa dipakai tanpa izin ini.
+
+Putar lagu lewat CarPlay atau Android Auto lalu kembali ke Home. Mulai CarLink Shiro 1.0.27, sinkronisasi informasi lagu Android Auto aktif secara bawaan jika belum ada pilihan tersimpan. Judul, artis, sampul dan waktu putar mengikuti data dari ponsel.
+
+Mulai ShiroOS 2.53.2, menjeda lagu tetap menampilkan judul. Saat CarPlay terputus, widget menampilkan lagu dari pemutar lain yang aktif atau kembali ke **Nothing playing** jika tidak ada data lagu.
+
 ## Batas integrasi
 
 - Dashboard tidak menampilkan video proyeksi di dalam peta. Kedua tombol membuka aplikasi yang sama tanpa memaksa mode atau memulai sesi USB tambahan.
-- Akses notifikasi opsional memungkinkan pembacaan sesi media Android. Uji judul, sampul dan kontrol pada sesi nyata. Jangan aktifkan akses hanya untuk membuka CarLink.
 - Nama internal dan sebagian teks masih mengikuti StradaOS. Pembaruan Android memerlukan package yang sama dan sertifikat yang cocok.
 
 ## Instal dan perbarui
